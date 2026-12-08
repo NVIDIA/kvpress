@@ -44,6 +44,7 @@ from kvpress import (
     ObservedAttentionPress,
     PyramidKVPress,
     QFilterPress,
+    QuillPress,
     RandomPress,
     RestoreKVPress,
     SnapKVPress,
@@ -115,6 +116,8 @@ PRESS_REGISTRY = {
     "observed_attention": ObservedAttentionPress(),
     "pyramidkv": PyramidKVPress(),
     "qfilter": QFilterPress(),
+    "quill": QuillPress(),
+    "adakv_quill": AdaKVPress(QuillPress()),
     "random": RandomPress(),
     "RestoreKV": RestoreKVPress(),
     "RestoreKV_plus": RestoreKVPress(kvzip_plus_normalization=True),  # RestoreKV+ (KVzip+ scoring)
