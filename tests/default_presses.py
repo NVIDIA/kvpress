@@ -26,6 +26,7 @@ from kvpress import (
     NonCausalAttnPress,
     PyramidKVPress,
     QFilterPress,
+    QuillPress,
     RandomPress,
     RestoreKVPress,
     SimLayerKVPress,
@@ -150,6 +151,10 @@ default_presses = [
         ],
     },
     {"cls": KeyDiffPress, "kwargs": [{"compression_ratio": 0.2}, {"compression_ratio": 0.8}]},
+    {
+        "cls": QuillPress,
+        "kwargs": [{"compression_ratio": 0.2, "n_features": 32}, {"compression_ratio": 0.8, "n_sink": 4}],
+    },
     {
         "cls": KVzipPress,
         "kwargs": [{"compression_ratio": 0.5, "layerwise": False}, {"compression_ratio": 0.8, "layerwise": True}],
