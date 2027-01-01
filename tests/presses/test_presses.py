@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: Copyright (c) 1993-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 from dataclasses import dataclass
+from types import SimpleNamespace
 
 import pytest
 import torch
@@ -50,6 +51,26 @@ def test_chunk_press(unit_test_model):  # noqa: F811
             cache = DynamicCache()
             unit_test_model(input_ids, past_key_values=cache).past_key_values
             assert cache.get_seq_length() == 128
+
+
+@pytest.mark.parametrize("seq_len, expected_kept", [(100, 50), (97, 48), (104, 52)])
+def test_chunk_press_merges_short_final_chunk(seq_len, expected_kept):
+    """A final chunk not longer than the scorer's window is merged into the previous chunk."""
+
+    @dataclass
+    class WindowedPress(ScorerPress):
+        window_size: int = 8
+
+        def score(self, module, hidden_states, keys, values, attentions, kwargs):
+            assert hidden_states.shape[1] > self.window_size
+            return torch.rand(keys.shape[:3])
+
+    module = SimpleNamespace(head_dim=4)
+    keys = torch.randn(1, 2, seq_len, 4)
+    hidden_states = torch.randn(1, seq_len, 16)
+    press = ChunkPress(press=WindowedPress(compression_ratio=0.5), chunk_length=32)
+    compressed_keys, _ = press.compress(module, hidden_states, keys, keys.clone(), None, {})
+    assert compressed_keys.shape[2] == expected_kept
 
 
 @torch.no_grad()
