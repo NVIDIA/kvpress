@@ -63,8 +63,16 @@ class ChunkPress(BasePress):
         assert attentions is None, "ChunkPress does not support attentions."
 
         kv_len = keys.shape[2]
+        # A scorer that observes the last `window_size` queries (e.g. SnapKVPress) needs more than
+        # `window_size` tokens per chunk, so a shorter final chunk is merged into the previous one.
+        min_chunk_length = getattr(self.press, "window_size", 0) + 1
+        chunk_starts = list(range(0, kv_len, self.chunk_length))
+        if len(chunk_starts) > 1 and kv_len - chunk_starts[-1] < min_chunk_length:
+            chunk_starts.pop()
+
         indices = []
-        for i in range(0, kv_len, self.chunk_length):
+        for n, i in enumerate(chunk_starts):
+            end = kv_len if n == len(chunk_starts) - 1 else i + self.chunk_length
             # Slice the rotary embeddings so that presses recomputing queries (e.g. SnapKVPress)
             # use the positions of the chunk and not the positions at the end of the full sequence
             chunk_kwargs = kwargs
@@ -72,17 +80,17 @@ class ChunkPress(BasePress):
                 cos, sin = kwargs["position_embeddings"]
                 chunk_kwargs = {
                     **kwargs,
-                    "position_embeddings": (cos[:, i : i + self.chunk_length], sin[:, i : i + self.chunk_length]),
+                    "position_embeddings": (cos[:, i:end], sin[:, i:end]),
                 }
             chunk_scores = self.press.score(
                 module,
-                hidden_states[:, i : i + self.chunk_length],
-                keys[:, :, i : i + self.chunk_length],
-                values[:, :, i : i + self.chunk_length],
+                hidden_states[:, i:end],
+                keys[:, :, i:end],
+                values[:, :, i:end],
                 attentions,
                 chunk_kwargs,
             )
-            chunk_length = keys[:, :, i : i + self.chunk_length].shape[2]
+            chunk_length = end - i
             n_kept = max(1, int(chunk_length * (1 - self.press.compression_ratio)))
             chunk_indices = i + chunk_scores.topk(n_kept, dim=-1).indices
             indices.append(chunk_indices)
